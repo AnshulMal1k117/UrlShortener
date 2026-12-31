@@ -33,11 +33,13 @@ public class HomeControllerTests {
 
     [Theory]
     [InlineData("https://example.com/path?a=1", true)]
+    [InlineData("  https://example.com/trimmed  ", true)]
     [InlineData("http://localhost:5276", true)]
     [InlineData("javascript:alert(1)", false)]
     [InlineData("ftp://example.com", false)]
     [InlineData("/relative/path", false)]
     [InlineData("", false)]
+    [InlineData("   ", false)]
     [InlineData(null, false)]
     public void IsValidHttpUrl_ValidatesSchemeAndFormat(string? input, bool expected) {
         Assert.Equal(expected, HomeController.IsValidHttpUrl(input));
@@ -52,13 +54,57 @@ public class HomeControllerTests {
     }
 
     [Fact]
-    public void CreateShortUrl_RejectsInvalidUrlWithoutSaving() {
+    public void Index_ReturnsRecentLinksOrderedNewestFirst() {
+        using var db = CreateDbContext();
+        db.Urls.AddRange(
+            new UrlManager { Url = "https://example.com/1", ShortUrl = "Code0001" },
+            new UrlManager { Url = "https://example.com/2", ShortUrl = "Code0002" },
+            new UrlManager { Url = "https://example.com/3", ShortUrl = "Code0003" }
+        );
+        db.SaveChanges();
+
+        var controller = CreateController(db);
+        var result = controller.Index(new UrlManager {
+            Url = "https://example.com/3",
+            ShortUrl = "https://short.example/SUrl/Code0003"
+        });
+
+        var view = Assert.IsType<ViewResult>(result);
+        var model = Assert.IsType<HomeIndexViewModel>(view.Model);
+        Assert.Equal(3, model.TotalCount);
+        Assert.Equal(3, model.RecentUrls.Count);
+        Assert.Equal("Code0003", model.RecentUrls[0].ShortUrl);
+        Assert.Equal("https://short.example/SUrl/Code0003", model.ShortUrl);
+        Assert.Equal("https://short.example", model.BaseUrl);
+        Assert.False(model.StoreUnavailable);
+    }
+
+    [Fact]
+    public void Create_Get_ReturnsEmptyModelView() {
         using var db = CreateDbContext();
         var controller = CreateController(db);
 
-        var result = controller.CreateShortUrl(new UrlManager { Url = "javascript:alert(1)" });
+        var result = controller.Create();
+        var view = Assert.IsType<ViewResult>(result);
+        var model = Assert.IsType<UrlManager>(view.Model);
+        Assert.Equal(string.Empty, model.Url);
+    }
 
-        Assert.IsType<ViewResult>(result);
+    [Fact]
+    public void CreateShortUrl_RejectsInvalidAndOversizedUrlsWithoutSaving() {
+        using var db = CreateDbContext();
+        var controller = CreateController(db);
+
+        var invalidResult = controller.CreateShortUrl(new UrlManager { Url = "javascript:alert(1)" });
+        var invalidView = Assert.IsType<ViewResult>(invalidResult);
+        Assert.IsType<HomeIndexViewModel>(invalidView.Model);
+        Assert.False(controller.ModelState.IsValid);
+        Assert.Empty(db.Urls);
+
+        controller.ModelState.Clear();
+        var tooLongUrl = "https://example.com/" + new string('a', 2050);
+        var longResult = controller.CreateShortUrl(new UrlManager { Url = tooLongUrl });
+        Assert.IsType<ViewResult>(longResult);
         Assert.False(controller.ModelState.IsValid);
         Assert.Empty(db.Urls);
     }
@@ -66,7 +112,7 @@ public class HomeControllerTests {
     [Theory]
     [InlineData("https", "short.example", "https://short.example/SUrl/")]
     [InlineData("http", "localhost:5276", "http://localhost:5276/SUrl/")]
-    public void CreateShortUrl_PersistsAndFormatsShortUrlWithoutBrokenPort(
+    public void CreateShortUrl_TrimsPersistsAndFormatsShortUrlWithoutBrokenPort(
         string scheme,
         string host,
         string expectedPrefix
@@ -74,7 +120,7 @@ public class HomeControllerTests {
         using var db = CreateDbContext();
         var controller = CreateController(db, scheme, host);
 
-        var result = controller.CreateShortUrl(new UrlManager { Url = "https://example.com/long" });
+        var result = controller.CreateShortUrl(new UrlManager { Url = "  https://example.com/long  " });
 
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal(nameof(HomeController.Index), redirect.ActionName);
@@ -103,5 +149,26 @@ public class HomeControllerTests {
         Assert.IsType<NotFoundResult>(controller.RedirectToOriginalUrl("missing1"));
         Assert.IsType<NotFoundResult>(controller.RedirectToOriginalUrl("   "));
         Assert.IsType<NotFoundResult>(controller.RedirectToOriginalUrl(string.Empty));
+    }
+
+    [Fact]
+    public void RedirectToOriginalUrl_RejectsStoredUnsafeScheme() {
+        using var db = CreateDbContext();
+        db.Urls.Add(new UrlManager { Url = "javascript:alert(1)", ShortUrl = "Unsafe01" });
+        db.SaveChanges();
+
+        var controller = CreateController(db);
+        Assert.IsType<NotFoundResult>(controller.RedirectToOriginalUrl("Unsafe01"));
+    }
+
+    [Fact]
+    public void HttpStatus_ReturnsNotFoundViewFor404() {
+        using var db = CreateDbContext();
+        var controller = CreateController(db);
+
+        var result = controller.HttpStatus(StatusCodes.Status404NotFound);
+        var view = Assert.IsType<ViewResult>(result);
+        Assert.Equal("NotFound", view.ViewName);
+        Assert.Equal(StatusCodes.Status404NotFound, controller.Response.StatusCode);
     }
 }

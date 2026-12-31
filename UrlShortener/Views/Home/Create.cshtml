@@ -1,7 +1,49 @@
-﻿
+﻿@model UrlManager
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "New link";
 }
 
-<h1>Create</h1>
+<section class="page-intro" aria-labelledby="createTitle">
+    <h1 id="createTitle">Create a short link</h1>
+    <p class="page-subtitle">Enter an HTTP or HTTPS URL up to 2,048 characters to generate a unique 8-character short code.</p>
+</section>
 
+<section class="workspace-card" aria-label="Create short URL form">
+    <form asp-controller="Home" asp-action="Index" method="post" class="shorten-form" novalidate data-url-form>
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+
+        <label asp-for="Url" class="field-label">Destination URL</label>
+        <div class="url-field-wrap">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+            <input asp-for="Url"
+                   type="url"
+                   class="text-input"
+                   placeholder="https://example.com/articles/getting-started"
+                   autocomplete="off"
+                   spellcheck="false"
+                   inputmode="url"
+                   data-url-input
+                   required />
+            <button type="button" class="clear-btn" aria-label="Clear URL" data-clear-url hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <span asp-validation-for="Url" class="field-error"></span>
+        <span class="field-error" role="alert" data-client-url-error hidden></span>
+        <p class="field-hint">Only absolute <code>http://</code> and <code>https://</code> URLs are accepted.</p>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary submit-btn">Shorten URL</button>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-ghost">Back to links</a>
+        </div>
+    </form>
+</section>

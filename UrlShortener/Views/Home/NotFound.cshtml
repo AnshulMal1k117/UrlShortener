@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Link not found";
+}
+
+<section class="status-card" aria-labelledby="notFoundTitle">
+    <p class="status-code">404</p>
+    <h1 id="notFoundTitle">Link not found</h1>
+    <p class="page-subtitle">This short URL does not exist or may have been mistyped. Create a new link from the workspace below.</p>
+    <div class="status-actions">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Go to UrlShortener</a>
+    </div>
+</section>
