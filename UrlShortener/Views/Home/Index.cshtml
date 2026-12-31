@@ -6,15 +6,15 @@
 <form method="post">
     <div class="mb-3">
         <input asp-for="Url" class="form-control" placeholder="Enter a Long URL" />
-        @* <span asp-validation-for="Url" class="text-danger"></span> *@
+        <span asp-validation-for="Url" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         @if (!string.IsNullOrEmpty(Model.ShortUrl)) {
             <label asp-for="ShortUrl"></label>
             <div class="input-group">
-                <input asp-for="ShortUrl" id="shortUrlInput" class="form-control" value="@Model.ShortUrl" />
-                <button type="button" class="btn btn-success" onclick="copyToClipboard()">
+                <input asp-for="ShortUrl" id="shortUrlInput" class="form-control" value="@Model.ShortUrl" readonly />
+                <button type="button" class="btn btn-success" onclick="copyToClipboard()" title="Copy short URL">
                     <i class="bi bi-copy"></i>
                 </button>
             </div>
@@ -31,7 +31,15 @@
 <script>
     function copyToClipboard() {
         var input = document.getElementById("shortUrlInput");
-        input.select();
-        document.execCommand("copy");
+        if (!input) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).catch(function () {
+                input.select();
+                document.execCommand("copy");
+            });
+        } else {
+            input.select();
+            document.execCommand("copy");
+        }
     }
 </script>

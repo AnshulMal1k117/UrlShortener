@@ -29,17 +29,15 @@ namespace UrlShortener {
 
             app.UseAuthorization();
 
-            app.UseEndpoints(endpoints => {
-                endpoints.MapControllerRoute(
-                    name: "ShortUrl",
-                    pattern: "/SUrl/{shortUrl}",
-                    defaults: new { controller = "Home", action = "RedirectToOriginalUrl" }
-                );
-                endpoints.MapControllerRoute(
-                    name: "default",
-                    pattern: "{controller=Home}/{action=Index}/{id?}"
-                );
-            });
+            app.MapControllerRoute(
+                name: "ShortUrl",
+                pattern: "SUrl/{shortUrl}",
+                defaults: new { controller = "Home", action = "RedirectToOriginalUrl" }
+            );
+            app.MapControllerRoute(
+                name: "default",
+                pattern: "{controller=Home}/{action=Index}/{id?}"
+            );
 
 
             app.Run();
